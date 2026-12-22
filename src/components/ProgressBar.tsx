@@ -2,10 +2,22 @@ interface ProgressBarProps {
   completed: number;
   total: number;
   label: string;
+  valueText?: string;
+  percentOverride?: number;
 }
 
-export function ProgressBar({ completed, total, label }: ProgressBarProps) {
-  const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+export function ProgressBar({
+  completed,
+  total,
+  label,
+  valueText,
+  percentOverride,
+}: ProgressBarProps) {
+  const computedPercent = total > 0 ? Math.round((completed / total) * 100) : 0;
+  const percent =
+    typeof percentOverride === "number"
+      ? Math.min(100, Math.max(0, Math.round(percentOverride)))
+      : computedPercent;
 
   return (
     <div
@@ -14,6 +26,7 @@ export function ProgressBar({ completed, total, label }: ProgressBarProps) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
+      aria-valuetext={valueText ?? `${percent}% complete`}
       className="h-1 w-full overflow-hidden rounded-full"
       style={{ backgroundColor: "var(--surface-border)" }}
     >

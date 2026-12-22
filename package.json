@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:rls": "node scripts/test-rls.mjs"
+    "test:rls": "node scripts/test-rls.mjs",
+    "test:youtube": "node scripts/test-youtube.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",

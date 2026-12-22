@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   ArrowDown,
   ArrowUp,
   Check,
+  Clock,
   ExternalLink,
   Pencil,
+  Play,
   Trash2,
   X,
 } from "lucide-react";
@@ -17,6 +20,7 @@ import {
   validateTitle,
   validateVideoUrl,
 } from "@/lib/validation";
+import { extractYouTubeVideoId, formatDurationCompact } from "@/lib/youtube";
 
 interface LessonRowProps {
   lesson: Lesson;
@@ -65,6 +69,8 @@ export function LessonRow({
       return null;
     }
   })();
+
+  const isYouTube = Boolean(extractYouTubeVideoId(lesson.video_url));
 
   const handleToggle = async () => {
     setError(null);
@@ -264,18 +270,39 @@ export function LessonRow({
           >
             {lesson.title}
           </p>
-          {safeHref ? (
-            <a
-              href={safeHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline sm:min-h-[32px]"
-              style={{ color: "var(--accent-text)" }}
-            >
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Watch</span>
-            </a>
-          ) : null}
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {isYouTube ? (
+              <Link
+                href={`/tracker/lessons/${lesson.id}`}
+                className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline sm:min-h-[32px]"
+                style={{ color: "var(--accent-text)" }}
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Watch</span>
+              </Link>
+            ) : safeHref ? (
+              <a
+                href={safeHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline sm:min-h-[32px]"
+                style={{ color: "var(--accent-text)" }}
+              >
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Watch</span>
+              </a>
+            ) : null}
+
+            {lesson.duration_seconds ? (
+              <span
+                className="inline-flex items-center gap-1 text-xs tabular-nums"
+                style={{ color: "var(--text-muted)" }}
+              >
+                <Clock className="h-3 w-3" aria-hidden="true" />
+                {formatDurationCompact(lesson.duration_seconds)}
+              </span>
+            ) : null}
+          </div>
           {error ? (
             <p
               role="alert"

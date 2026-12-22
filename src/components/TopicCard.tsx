@@ -9,11 +9,18 @@ import {
   Plus,
   Trash2,
   X,
+  Youtube,
 } from "lucide-react";
 import type { Lesson, Subject } from "@/lib/types";
+import {
+  computeTimeProgress,
+  formatDurationCompact,
+  type ImportedLessonPreview,
+} from "@/lib/youtube";
 import { MAX_TOPIC_TITLE, validateTitle } from "@/lib/validation";
 import { LessonRow } from "@/components/LessonRow";
 import { ProgressBar } from "@/components/ProgressBar";
+import { AddVideosBox } from "@/components/AddVideosBox";
 
 interface TopicCardProps {
   subject: Subject;
@@ -24,6 +31,10 @@ interface TopicCardProps {
   onMoveSubject: (subjectId: string, direction: "up" | "down") => Promise<void>;
   onDeleteSubject: (subjectId: string) => Promise<void>;
   onOpenAddLessons: (subject: Subject) => void;
+  onAppendVideos: (
+    subjectId: string,
+    lessons: ImportedLessonPreview[]
+  ) => Promise<void>;
   onToggleLessonDone: (lessonId: string, nextDone: boolean) => Promise<void>;
   onUpdateLesson: (
     lessonId: string,
@@ -46,6 +57,7 @@ export function TopicCard({
   onMoveSubject,
   onDeleteSubject,
   onOpenAddLessons,
+  onAppendVideos,
   onToggleLessonDone,
   onUpdateLesson,
   onMoveLesson,
@@ -56,6 +68,7 @@ export function TopicCard({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [addVideosOpen, setAddVideosOpen] = useState(false);
 
   useEffect(() => {
     if (!confirmingDelete) return;
@@ -64,8 +77,15 @@ export function TopicCard({
   }, [confirmingDelete]);
 
   const doneCount = lessons.filter((l) => l.done).length;
-  const percent =
+  const lessonPercent =
     lessons.length > 0 ? Math.round((doneCount / lessons.length) * 100) : 0;
+  const timeProgress = computeTimeProgress(lessons);
+  const displayPercent = timeProgress.hasDurationData
+    ? timeProgress.percent
+    : lessonPercent;
+  const progressText = timeProgress.hasDurationData
+    ? `${formatDurationCompact(timeProgress.watchedSeconds)} of ${formatDurationCompact(timeProgress.totalSeconds)} watched (${displayPercent}%) · ${doneCount} / ${lessons.length} done`
+    : `${doneCount} / ${lessons.length} done (${displayPercent}%)`;
 
   const handleRenameSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -168,13 +188,34 @@ export function TopicCard({
               className="text-xs"
               style={{ color: "var(--text-secondary)" }}
             >
-              {doneCount} / {lessons.length} done ({percent}%)
+              {progressText}
             </p>
           </div>
         )}
 
         {!editingTitle ? (
           <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setAddVideosOpen((prev) => !prev)}
+              aria-expanded={addVideosOpen}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-sm font-medium"
+              style={{
+                backgroundColor: addVideosOpen
+                  ? "var(--accent-soft)"
+                  : "var(--surface-subtle)",
+                color: addVideosOpen
+                  ? "var(--accent-text)"
+                  : "var(--text-primary)",
+                border: `1px solid ${
+                  addVideosOpen ? "var(--accent)" : "var(--surface-border)"
+                }`,
+              }}
+            >
+              <Youtube className="h-4 w-4" aria-hidden="true" />
+              <span>Add videos</span>
+            </button>
+
             <button
               type="button"
               onClick={() => onOpenAddLessons(subject)}
@@ -297,9 +338,22 @@ export function TopicCard({
         <ProgressBar
           completed={doneCount}
           total={lessons.length}
-          label={`${subject.title} progress: ${percent}%`}
+          percentOverride={
+            timeProgress.hasDurationData ? timeProgress.percent : undefined
+          }
+          label={`${subject.title} progress`}
+          valueText={progressText}
         />
       </div>
+
+      {addVideosOpen ? (
+        <AddVideosBox
+          topicTitle={subject.title}
+          existingLessons={lessons}
+          onClose={() => setAddVideosOpen(false)}
+          onAppendVideos={(items) => onAppendVideos(subject.id, items)}
+        />
+      ) : null}
 
       <div className="mt-4 space-y-2">
         {lessons.length === 0 ? (

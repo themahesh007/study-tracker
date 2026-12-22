@@ -1,10 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, RefreshCw } from "lucide-react";
+import { Download, RefreshCw, Youtube } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { Lesson, Subject, Track } from "@/lib/types";
 import type { ParsedBulkLesson } from "@/lib/validation";
+import {
+  computeTimeProgress,
+  formatDurationCompact,
+  type ImportedLessonPreview,
+  type ImportedPlaylistPreview,
+} from "@/lib/youtube";
 import {
   buildBackupPayload,
   type StudyTrackerBackup,
@@ -14,6 +20,7 @@ import { TopicForm } from "@/components/TopicForm";
 import { TopicCard } from "@/components/TopicCard";
 import { BulkAddModal } from "@/components/BulkAddModal";
 import { BackupModal } from "@/components/BackupModal";
+import { YouTubeImportModal } from "@/components/YouTubeImportModal";
 import { EmptyState } from "@/components/EmptyState";
 import { ProgressBar } from "@/components/ProgressBar";
 import { StreakStrip } from "@/components/StreakStrip";
@@ -41,6 +48,7 @@ export function TrackerClient({
   const [activeSubjectForAdd, setActiveSubjectForAdd] =
     useState<Subject | null>(null);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [ytImportOpen, setYtImportOpen] = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -201,10 +209,20 @@ export function TrackerClient({
     () => lessons.filter((l) => l.done).length,
     [lessons]
   );
-  const overallPercent =
+  const overallLessonPercent =
     lessons.length > 0
       ? Math.round((completedCount / lessons.length) * 100)
       : 0;
+  const overallTimeProgress = useMemo(
+    () => computeTimeProgress(lessons),
+    [lessons]
+  );
+  const overallPercent = overallTimeProgress.hasDurationData
+    ? overallTimeProgress.percent
+    : overallLessonPercent;
+  const overallProgressText = overallTimeProgress.hasDurationData
+    ? `${formatDurationCompact(overallTimeProgress.watchedSeconds)} / ${formatDurationCompact(overallTimeProgress.totalSeconds)} (${overallPercent}%)`
+    : `${completedCount} / ${lessons.length} (${overallPercent}%)`;
 
   const handleToggleLessonDone = async (
     lessonId: string,
@@ -397,6 +415,92 @@ export function TrackerClient({
     setLessons((prev) => [...prev, ...newLessons]);
   };
 
+  const handleCreateYouTubePlaylists = async (
+    playlists: ImportedPlaylistPreview[]
+  ) => {
+    setGlobalError(null);
+    const supabase = createClient();
+    const baseSubjPos =
+      subjects.length > 0
+        ? Math.max(...subjects.map((s) => s.position)) + 1
+        : 0;
+
+    const newSubjects: Subject[] = [];
+    const newLessons: Lesson[] = [];
+
+    for (let i = 0; i < playlists.length; i++) {
+      const playlist = playlists[i];
+      if (playlist.lessons.length === 0) continue;
+
+      const { data: insertedSubj, error: subjErr } = await supabase
+        .from("subjects")
+        .insert({
+          track_id: track.id,
+          user_id: userId,
+          title: playlist.title.slice(0, 120),
+          position: baseSubjPos + i,
+        })
+        .select()
+        .single();
+
+      if (subjErr) throw new Error(subjErr.message);
+      const subjRow = insertedSubj as Subject;
+      newSubjects.push(subjRow);
+
+      const lessonRows = playlist.lessons.map((item, j) => ({
+        subject_id: subjRow.id,
+        user_id: userId,
+        title: item.title.slice(0, 200),
+        video_url: item.video_url,
+        duration_seconds: item.duration_seconds,
+        last_position_seconds: 0,
+        position: j,
+      }));
+
+      const { data: insertedLessons, error: lessonErr } = await supabase
+        .from("lessons")
+        .insert(lessonRows)
+        .select();
+
+      if (lessonErr) throw new Error(lessonErr.message);
+      newLessons.push(...(insertedLessons as Lesson[]));
+    }
+
+    if (newSubjects.length > 0) {
+      setSubjects((prev) => [...prev, ...newSubjects]);
+    }
+    if (newLessons.length > 0) {
+      setLessons((prev) => [...prev, ...newLessons]);
+    }
+  };
+
+  const handleAppendVideosToSubject = async (
+    subjectId: string,
+    newItems: ImportedLessonPreview[]
+  ) => {
+    setGlobalError(null);
+    const supabase = createClient();
+    const current = lessonsBySubject.get(subjectId) ?? [];
+    const basePosition =
+      current.length > 0
+        ? Math.max(...current.map((l) => l.position)) + 1
+        : 0;
+
+    const rows = newItems.map((item, idx) => ({
+      subject_id: subjectId,
+      user_id: userId,
+      title: item.title.slice(0, 200),
+      video_url: item.video_url,
+      duration_seconds: item.duration_seconds,
+      last_position_seconds: 0,
+      position: basePosition + idx,
+    }));
+
+    const { data, error } = await supabase.from("lessons").insert(rows).select();
+    if (error) throw new Error(error.message);
+    setLessons((prev) => [...prev, ...(data as Lesson[])]);
+  };
+
   const handleExportBackup = (): StudyTrackerBackup => {
     return buildBackupPayload(track, subjects, lessons, studiedDates);
   };
@@ -500,7 +604,21 @@ export function TrackerClient({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setYtImportOpen(true)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-sm font-semibold"
+              style={{
+                backgroundColor: "var(--accent-soft)",
+                color: "var(--accent-text)",
+              }}
+            >
+              <Youtube className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Import from YouTube</span>
+              <span className="sm:hidden">Import</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setBackupOpen(true)}
@@ -536,18 +654,28 @@ export function TrackerClient({
         </div>
 
         <div className="mb-4 space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-medium">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
             <span style={{ color: "var(--text-secondary)" }}>
               Overall progress
             </span>
             <span style={{ color: "var(--text-primary)" }}>
-              {completedCount} / {lessons.length} ({overallPercent}%)
+              {overallProgressText}
             </span>
           </div>
           <ProgressBar
             completed={completedCount}
             total={lessons.length}
-            label={`Overall progress: ${overallPercent}%`}
+            percentOverride={
+              overallTimeProgress.hasDurationData
+                ? overallTimeProgress.percent
+                : undefined
+            }
+            label="Overall progress"
+            valueText={
+              overallTimeProgress.hasDurationData
+                ? `${formatDurationCompact(overallTimeProgress.watchedSeconds)} of ${formatDurationCompact(overallTimeProgress.totalSeconds)} watched (${overallPercent}%), ${completedCount} of ${lessons.length} lessons completed`
+                : `${completedCount} of ${lessons.length} lessons completed (${overallPercent}%)`
+            }
           />
         </div>
 
@@ -598,6 +726,7 @@ export function TrackerClient({
               onMoveSubject={handleMoveSubject}
               onDeleteSubject={handleDeleteSubject}
               onOpenAddLessons={(subj) => setActiveSubjectForAdd(subj)}
+              onAppendVideos={handleAppendVideosToSubject}
               onToggleLessonDone={handleToggleLessonDone}
               onUpdateLesson={handleUpdateLesson}
               onMoveLesson={handleMoveLesson}
@@ -622,6 +751,13 @@ export function TrackerClient({
           onClose={() => setBackupOpen(false)}
           onExport={handleExportBackup}
           onImport={handleImportBackup}
+        />
+      ) : null}
+
+      {ytImportOpen ? (
+        <YouTubeImportModal
+          onClose={() => setYtImportOpen(false)}
+          onCreatePlaylists={handleCreateYouTubePlaylists}
         />
       ) : null}
     </div>

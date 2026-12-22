@@ -24,6 +24,8 @@ export interface Lesson {
   user_id: string;
   title: string;
   video_url: string | null;
+  duration_seconds: number | null;
+  last_position_seconds: number;
   notes: string | null;
   position: number;
   done: boolean;

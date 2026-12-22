@@ -123,6 +123,8 @@ async function run() {
         user_id: userA.user.id,
         title: "A Lesson",
         position: 0,
+        duration_seconds: 600,
+        last_position_seconds: 120,
         done: true,
         done_at: new Date().toISOString(),
       })
@@ -143,6 +145,15 @@ async function run() {
       .single();
     assert.equal(logErr, null, `User A study_log insert failed: ${logErr?.message}`);
 
+    const { error: usageErr } = await userA.client
+      .from("import_usage")
+      .upsert({
+        user_id: userA.user.id,
+        day: today,
+        count: 1,
+      });
+    assert.equal(usageErr, null, `User A import_usage insert failed: ${usageErr?.message}`);
+
     console.log("3. Verifying User B CANNOT read User A's rows...");
     for (const [table, id] of [
       ["profiles", userA.user.id],
@@ -158,6 +169,13 @@ async function run() {
       assert.equal(error, null, `Unexpected select error on ${table}: ${error?.message}`);
       assert.equal(data.length, 0, `RLS LEAK: User B read User A's ${table} row!`);
     }
+
+    const { data: usageReadB, error: usageReadErr } = await userB.client
+      .from("import_usage")
+      .select("*")
+      .eq("user_id", userA.user.id);
+    assert.equal(usageReadErr, null, `Unexpected select error on import_usage: ${usageReadErr?.message}`);
+    assert.equal(usageReadB.length, 0, "RLS LEAK: User B read User A's import_usage row!");
 
     console.log("4. Verifying User B CANNOT update User A's rows...");
     const { data: updTrack } = await userB.client
@@ -199,7 +217,14 @@ async function run() {
     });
     assert.notEqual(attachSubjErr, null, "RLS LEAK: User B attached subject to User A's track!");
 
-    console.log("PASS: Two-user RLS test verified isolation across all 5 tables.");
+    const { error: spoofUsageErr } = await userB.client.from("import_usage").insert({
+      user_id: userA.user.id,
+      day: today,
+      count: 99,
+    });
+    assert.notEqual(spoofUsageErr, null, "RLS LEAK: User B inserted import_usage for User A!");
+
+    console.log("PASS: Two-user RLS test verified isolation across all 6 tables.");
   } finally {
     if (userA?.user?.id) await admin.auth.admin.deleteUser(userA.user.id);
     if (userB?.user?.id) await admin.auth.admin.deleteUser(userB.user.id);
