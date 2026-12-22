@@ -5,7 +5,7 @@
 
 :root {
   /* Layer 1: Calm background */
-  --bg-gradient: linear-gradient(145deg, #f3f6fb 0%, #e7edf6 100%);
+  --bg-gradient: linear-gradient(135deg, #eef4ff 0%, #f5f8ff 48%, #e8f0ff 100%);
   --bg-orb-1: rgba(37, 99, 235, 0.08);
   --bg-orb-2: rgba(148, 163, 184, 0.14);
 
@@ -21,6 +21,10 @@
   --surface-subtle: rgba(241, 245, 249, 0.95);
   --surface-border: rgba(15, 23, 42, 0.10);
 
+  /* Landing preview frame */
+  --preview-gradient: linear-gradient(160deg, #dbeafe 0%, #eef2ff 50%, #ffffff 100%);
+  --preview-border: rgba(37, 99, 235, 0.14);
+
   /* Typography — >= 4.5:1 contrast */
   --text-primary: #0f172a;
   --text-secondary: #475569;
@@ -31,7 +35,7 @@
   --accent-hover: #1d4ed8;
   --accent-text: #1d4ed8;
   --accent-on-accent: #ffffff;
-  --accent-soft: rgba(37, 99, 235, 0.10);
+  --accent-soft: rgba(37, 99, 235, 0.12);
 
   /* Semantic */
   --danger: #dc2626;
@@ -48,11 +52,14 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
+  --radius-xl: 24px;
   --radius-full: 9999px;
 
   /* Soft layered shadows */
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.04);
   --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.06), 0 12px 32px rgba(15, 23, 42, 0.05);
+  --shadow-preview: 0 8px 24px rgba(37, 99, 235, 0.08), 0 20px 48px rgba(15, 23, 42, 0.08);
+  --shadow-button: 0 4px 14px rgba(37, 99, 235, 0.28);
 
   /* Motion */
   --transition-fast: 180ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -62,7 +69,7 @@
 }
 
 [data-theme="dark"] {
-  --bg-gradient: linear-gradient(145deg, #0b1120 0%, #111827 100%);
+  --bg-gradient: linear-gradient(135deg, #0b1120 0%, #0f172a 50%, #111c34 100%);
   --bg-orb-1: rgba(37, 99, 235, 0.14);
   --bg-orb-2: rgba(51, 65, 85, 0.20);
 
@@ -77,6 +84,10 @@
   --surface-card-solid: #111827;
   --surface-subtle: rgba(30, 41, 59, 0.92);
   --surface-border: rgba(255, 255, 255, 0.10);
+
+  /* Landing preview frame */
+  --preview-gradient: linear-gradient(160deg, rgba(37, 99, 235, 0.22) 0%, rgba(17, 24, 39, 0.94) 55%, rgba(15, 23, 42, 0.96) 100%);
+  --preview-border: rgba(96, 165, 250, 0.24);
 
   /* Typography — >= 4.5:1 contrast */
   --text-primary: #f8fafc;
@@ -100,5 +111,7 @@
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 12px rgba(0, 0, 0, 0.20);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.30), 0 12px 32px rgba(0, 0, 0, 0.25);
+  --shadow-preview: 0 10px 28px rgba(0, 0, 0, 0.36), 0 24px 56px rgba(0, 0, 0, 0.32);
+  --shadow-button: 0 4px 14px rgba(37, 99, 235, 0.36);
 }
 

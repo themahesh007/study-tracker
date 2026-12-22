@@ -55,6 +55,37 @@ body {
   }
 }
 
+/* Landing preview card outer frame */
+.preview-frame {
+  background: var(--preview-gradient);
+  border: 1px solid var(--preview-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-preview);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .preview-frame:hover {
+    transform: scale(1.01);
+  }
+}
+
+/* Primary button */
+.primary-cta {
+  background-color: var(--accent);
+  color: var(--accent-on-accent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-button);
+  transition: background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .primary-cta:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+    transform: scale(1.02);
+  }
+}
+
 /* Accessible focus ring */
 :focus-visible {
   outline: 2px solid var(--accent);
